@@ -226,9 +226,29 @@ function echoppe() {
         return h + ligne(o);
       }).join('')}</tbody></table>`;
   };
+  // Objets en vedette : une carte dorée chacun, tout en haut de l'échoppe
+  const RARETES = { 'courant': 'courant', 'peu courant': 'peu-courant', 'rare': 'rare', 'très rare': 'tres-rare', 'légendaire': 'legendaire' };
+  const carteVedette = o => `<article class="vedette parchemin">
+    <div class="vedette-tete">
+      ${o.rarete ? `<span class="rarete ${RARETES[o.rarete] || ''}">${esc(o.rarete)}</span>` : ''}
+      <h3>${esc(o.nom)}</h3>
+      ${o.description ? `<p class="desc">${esc(o.description)}</p>` : ''}
+    </div>
+    ${o.texte ? `<div class="vedette-texte">${texteObjet(o.texte)}</div>` : ''}
+    <div class="vedette-pied">
+      <span class="prix">${poHTML(o.prix)}</span>
+      <span class="stock">${o.stock === null ? '' : o.stock > 0 ? `Reste ${o.stock}` : '<span class="badge rouge">Épuisé</span>'}</span>
+      <div class="achat">
+        ${o.stock === 0 ? '' : `<input type="number" min="1" max="${o.stock ?? 50}" value="1" aria-label="Quantité" data-qte="${o.id}">
+        <button class="bouton petit" data-acheter="${o.id}" ${peutPayer(o.prix) ? '' : 'disabled title="Pas assez d\'or"'}>Acheter</button>`}
+      </div>
+    </div>
+  </article>`;
+
   const parCat = l => [...l].sort((a, b) => (a.categorie || '').localeCompare(b.categorie || '', 'fr'));
-  const arrivage = E.objets.filter(o => o.rayon !== 'fonds');
-  const fonds = parCat(E.objets.filter(o => o.rayon === 'fonds'));
+  const vedettes = E.objets.filter(o => o.vedette);
+  const arrivage = E.objets.filter(o => o.rayon !== 'fonds' && !o.vedette);
+  const fonds = parCat(E.objets.filter(o => o.rayon === 'fonds' && !o.vedette));
   const jasmine = E.pnj.find(p => /jasmine/i.test(p.nom));
 
   return `
@@ -239,6 +259,9 @@ function echoppe() {
     <div><blockquote>« Approchez, approchez ! Le dernier navire m'a laissé quelques merveilles, et je ne les garderai pas longtemps. »</blockquote>
     <p class="meta" style="margin:.4em 0 0">Votre bourse : <strong>${poHTML(E.moi.solde)}</strong></p></div>
   </div>
+
+  ${vedettes.length ? `<h2 class="titre-section">En vedette <small>les pièces que Jasmine garde derrière le comptoir</small></h2>
+  <div class="vedettes">${vedettes.map(carteVedette).join('')}</div>` : ''}
 
   <h2 class="titre-section">Arrivage${E.cycle ? ` du cycle ${esc(E.cycle.numero)}` : ''} <small>en quantité limitée, premier arrivé, premier servi</small></h2>
   <div class="parchemin carte-p">${arrivage.length ? table(arrivage) : '<p class="vide">Rien de neuf dans les caisses pour le moment.</p>'}</div>

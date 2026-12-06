@@ -114,8 +114,8 @@ const ENTITES = {
   },
   objets: {
     titre: 'Échoppe', table: 'objets', tri: ['rayon', true],
-    aide: 'Liez chaque objet au catalogue D&D pour afficher sa description officielle. Stock vide = illimité. Rayon « Arrivage » : quantités limitées, à renouveler à chaque cycle. Décochez « Visible » pour retirer un objet sans le supprimer.',
-    colonnes: ['nom', 'categorie', 'rayon', 'prix', 'stock', 'cycle_id', 'catalogue_id', 'visible'],
+    aide: 'Liez chaque objet au catalogue D&D pour afficher sa description officielle. Stock vide = illimité. Rayon « Arrivage » : quantités limitées, à renouveler à chaque cycle. Décochez « En vente » pour retirer un objet sans le supprimer. Cochez « En vedette » pour le mettre en avant tout en haut de l\'échoppe, dans une carte dorée.',
+    colonnes: ['nom', 'categorie', 'rayon', 'prix', 'stock', 'cycle_id', 'catalogue_id', 'vedette', 'visible'],
     champs: [
       { n: 'nom', l: 'Nom', req: true }, { n: 'categorie', l: 'Catégorie' },
       { n: 'rayon', l: 'Rayon', t: 'choix', o: RAYONS, d: 'fonds' },
@@ -124,7 +124,9 @@ const ENTITES = {
       { n: 'cycle_id', l: 'Cycle d\'arrivage', t: 'lien', vers: 'cycles' },
       { n: 'catalogue_id', l: 'Objet du catalogue D&D', t: 'lien', vers: 'catalogue', indice: 'Affiche sous l\'objet la description et les caractéristiques officielles.' },
       { n: 'description', l: 'Petit mot de l\'échoppe (facultatif, en italique)', t: 'long' },
-      { n: 'ordre', l: 'Ordre', t: 'nombre', d: 0 }, { n: 'visible', l: 'En vente', t: 'bool', d: true },
+      { n: 'ordre', l: 'Ordre', t: 'nombre', d: 0 },
+      { n: 'vedette', l: 'En vedette', t: 'bool', d: false },
+      { n: 'visible', l: 'En vente', t: 'bool', d: true },
     ],
   },
   achats: {

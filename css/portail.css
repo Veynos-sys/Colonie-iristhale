@@ -146,6 +146,31 @@
   .etal td.col-achat{grid-column:1/-1}
   .etal .categorie{display:table-row}
 }
+/* Objets en vedette : cartes dorées avec un reflet qui passe */
+.vedettes{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:18px}
+.vedette{position:relative;overflow:hidden;display:flex;flex-direction:column;gap:.6em;padding:18px 20px 16px;
+  background-color:#EEE4CC;border:2px solid #C9A227;border-radius:4px;
+  box-shadow:inset 0 0 0 1px rgba(255,240,200,.6),0 0 18px rgba(201,162,39,.35),0 14px 30px rgba(0,0,0,.45)}
+.vedette::after{content:"";position:absolute;top:-50%;left:-60%;width:35%;height:200%;pointer-events:none;
+  background:linear-gradient(100deg,rgba(255,250,225,0) 0%,rgba(255,250,225,.55) 50%,rgba(255,250,225,0) 100%);
+  transform:rotate(12deg);animation:reflet-vedette 5.5s ease-in-out infinite}
+@keyframes reflet-vedette{0%,62%{left:-60%}100%{left:140%}}
+.vedette h3{font-size:1.4rem;color:var(--encre);margin-top:.25em}
+.vedette .desc{margin:.25em 0 0;font-size:.88rem;color:var(--encre-douce);font-style:italic}
+.vedette-texte{font-size:.86rem;line-height:1.5}
+.vedette-texte .texte-objet{display:block}
+.vedette-pied{margin-top:auto;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding-top:.6em;border-top:1px solid rgba(201,162,39,.45)}
+.vedette-pied .prix{font-weight:600;font-size:1.1rem;white-space:nowrap}
+.vedette-pied .stock{font-size:.85rem;white-space:nowrap}
+.vedette-pied .achat{display:flex;gap:6px;align-items:center;margin-left:auto}
+.vedette-pied .achat input{width:4em;padding:.3em .4em;border:1px solid rgba(43,33,27,.35);border-radius:3px;background:rgba(255,255,255,.55)}
+.rarete{display:inline-block;font-size:.74rem;letter-spacing:.04em;text-transform:uppercase;padding:.12em .65em;border-radius:20px;
+  color:#fff;background:#9E9E9E}
+.rarete.peu-courant{background:#2E9E4F}
+.rarete.rare{background:#3B6FD8}
+.rarete.tres-rare{background:#8E44AD}
+.rarete.legendaire{background:#D9822B}
+
 .jasmine{display:flex;gap:14px;align-items:flex-start;padding:16px 20px;margin-bottom:22px}
 .jasmine blockquote{margin:0;font-family:var(--ancien);font-style:italic;font-size:1.1rem}
 
