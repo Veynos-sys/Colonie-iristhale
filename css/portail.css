@@ -181,6 +181,46 @@
 .inscrits li{margin:.15em 0}
 .mission.terminee,.mission.echouee,.mission.annulee{opacity:.75}
 
+/* Tableau d'avis : des ordres courts, épinglés, légèrement de travers */
+.tableau-avis{display:grid;gap:22px 18px;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));align-items:start;padding-top:8px}
+.avis{position:relative;display:flex;flex-direction:column;gap:.35em;padding:22px 18px 14px}
+.avis.penche-g{transform:rotate(-.6deg)} .avis.penche-d{transform:rotate(.5deg)}
+.avis::before{content:"";position:absolute;top:-7px;left:50%;width:14px;height:14px;margin-left:-7px;border-radius:50%;
+  background:#9B3A3A;box-shadow:inset -2px -2px 0 rgba(0,0,0,.25),0 2px 3px rgba(0,0,0,.4)}
+.avis h3{font-size:1.25rem;color:var(--encre);margin:.15em 0 0}
+.avis .meta{margin:0;font-size:.85rem;color:var(--encre-douce);font-style:italic}
+.avis .resume{margin:.2em 0;font-size:.95rem;line-height:1.5}
+.avis .recompense{margin:.3em 0 0;font-size:.9rem;font-weight:600;color:var(--encre)}
+.avis .volontaires{font-size:.8rem;color:var(--encre-douce)}
+.avis .noms{margin:0;font-size:.82rem;color:var(--encre-douce)}
+.avis-pied{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;margin-top:.6em;padding-top:.6em;border-top:1px solid rgba(43,33,27,.15)}
+.avis-pied>*{flex:1 1 120px}
+.avis-pied .bouton,.avis-pied summary.bouton{width:100%}
+.avis-pied .volontaire summary{list-style:none}
+.avis-pied .volontaire summary::-webkit-details-marker{display:none}
+.avis-pied .volontaire[open]{flex-basis:100%}
+.avis-pied .form-inscription{margin-top:.7em}
+.avis-pied .champ input{width:100%}
+
+/* Missions passées : une ligne chacune */
+.missions-passees{list-style:none;margin:0;padding:6px 16px}
+.passee{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:.55em 0;border-bottom:1px solid rgba(43,33,27,.12)}
+.passee:last-child{border-bottom:0}
+.passee .titre{flex:1 1 200px;font-family:var(--ancien);font-size:1.05rem;color:var(--encre)}
+.passee .actions{display:flex;gap:6px}
+
+/* L'ordre complet, comme une lettre scellée */
+.ordre{position:relative}
+.ordre .sceau{position:absolute;top:-6px;right:0;width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  background:#6B1E28;color:#E8C98A;font-size:1.3rem;box-shadow:inset 0 0 0 3px #822834,inset 0 0 0 5px #5A1821,0 3px 6px rgba(0,0,0,.35)}
+.ordre h2{padding-right:56px;margin:.2em 0 .5em}
+.ordre .lettre{margin:0;padding:.2em 0 .2em 1em;border-left:3px solid rgba(107,30,40,.35);font-family:var(--ancien);font-style:italic;font-size:1.12rem;line-height:1.55}
+.ordre .lettre p{margin:.4em 0}
+.ordre .signature{text-align:right;margin:.3em 0 1em;font-family:var(--plume);font-size:1.6rem;color:var(--encre-douce);line-height:1.1}
+.ordre .cases{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));margin:1em 0}
+.ordre .case{background:rgba(212,176,106,.2);border-radius:3px;padding:.55em .75em;font-size:.92rem;line-height:1.45}
+.ordre .case span{display:block;font-family:var(--ancien);font-size:.95rem;color:var(--cire)}
+
 /* ---------- Votes ---------- */
 .scrutin{padding:20px 22px;margin-bottom:20px}
 .scrutin h3{font-size:1.5rem}

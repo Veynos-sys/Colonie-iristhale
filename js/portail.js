@@ -58,6 +58,7 @@ async function agir(nom, args, bouton) {
   try {
     const r = await rpc(nom, args);
     toast(r?.message || 'C\'est fait.');
+    bouton?.closest('form')?.reset();
     await charger();
     if (ficheCourante && $('#fenetre').open) ouvrirFiche(ficheCourante.type, ficheCourante.id);
   } catch (e) {
@@ -85,15 +86,72 @@ function rendreEntete() {
 // ---------------------------------------------------------------- Routage
 const PAGES = { village, region, echoppe, missions, votes, journal, habitants, bestiaire, carnet, fiche };
 
+let pageAffichee = null;
 function rendre() {
   const page = (location.hash.slice(1) || 'village');
   const f = PAGES[page] || village;
   document.querySelectorAll('.onglets a').forEach(a => a.classList.toggle('actif', a.getAttribute('href') === '#' + (PAGES[page] ? page : 'village')));
+  // Sur la même page, on garde ce que le joueur était en train d'écrire
+  const saisie = page === pageAffichee ? memoriserSaisie(contenu) : null;
   contenu.innerHTML = f();
   brancher(page);
+  if (saisie) restaurerSaisie(contenu, saisie);
+  pageAffichee = page;
 }
 window.addEventListener('hashchange', () => { if (E) { rendre(); contenu.focus({ preventScroll: true }); window.scrollTo(0, 0); } });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && E) charger().catch(() => {}); });
+
+// Au retour sur l'onglet (alt+tab), on rafraîchit les données. Si le joueur est
+// en train d'écrire quelque part, on ne touche pas à la page : seulement l'en-tête.
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden || !E) return;
+  try {
+    if (saisieEnCours()) { E = await rpc('portail_etat'); rendreEntete(); }
+    else await charger();
+  } catch { /* hors ligne : on réessaiera au prochain retour */ }
+});
+
+// ---------------------------------------------------------------- Saisie en cours
+const CHAMPS = 'input:not([type=hidden]):not([type=file]):not([type=submit]):not([type=button]), textarea, select';
+function champModifie(el) {
+  if (el.type === 'checkbox' || el.type === 'radio') return el.checked !== el.defaultChecked;
+  if (el.tagName === 'SELECT') return [...el.options].some(o => o.selected !== o.defaultSelected);
+  return el.value !== el.defaultValue;
+}
+function cleChamp(el) {
+  const f = el.closest('form');
+  const ref = el.id ? '#' + el.id
+    : (f ? (f.id || f.className + ':' + Object.entries(f.dataset).map(([k, v]) => k + '=' + v).join('&')) : '') + '|' + (el.name || '');
+  return el.type === 'radio' ? ref + '=' + el.value : ref;
+}
+function saisieEnCours() {
+  const zones = [contenu, $('#fenetre').open ? $('#fenetre-corps') : null].filter(Boolean);
+  const a = document.activeElement;
+  if (a && a.matches(CHAMPS) && zones.some(z => z.contains(a))) return true;
+  return zones.some(z => [...z.querySelectorAll(CHAMPS)].some(champModifie));
+}
+function memoriserSaisie(zone) {
+  const valeurs = new Map();
+  zone.querySelectorAll(CHAMPS).forEach(el => {
+    if (champModifie(el)) valeurs.set(cleChamp(el), el.type === 'checkbox' || el.type === 'radio' ? el.checked : el.value);
+  });
+  const a = document.activeElement;
+  const focus = a && zone.contains(a) && a.matches(CHAMPS) ? { cle: cleChamp(a), debut: a.selectionStart, fin: a.selectionEnd } : null;
+  return { valeurs, focus };
+}
+function restaurerSaisie(zone, { valeurs, focus }) {
+  if (!valeurs.size && !focus) return;
+  zone.querySelectorAll(CHAMPS).forEach(el => {
+    const cle = cleChamp(el);
+    if (valeurs.has(cle)) {
+      if (el.type === 'checkbox' || el.type === 'radio') el.checked = valeurs.get(cle); else el.value = valeurs.get(cle);
+      for (let d = el.closest('details'); d; d = d.parentElement?.closest('details')) d.open = true;
+    }
+    if (focus && cle === focus.cle) {
+      el.focus({ preventScroll: true });
+      try { el.setSelectionRange(focus.debut, focus.fin); } catch { /* champ sans curseur */ }
+    }
+  });
+}
 
 // ---------------------------------------------------------------- Pages
 function village() {
@@ -312,32 +370,86 @@ function corpsJournal(t) {
 function missions() {
   const actives = E.missions.filter(m => ['ouverte', 'en_cours'].includes(m.statut));
   const closes = E.missions.filter(m => !['ouverte', 'en_cours'].includes(m.statut));
-  const carte = m => {
-    const ouverte = ['ouverte', 'en_cours'].includes(m.statut);
-    const couleur = { ouverte: 'vert', en_cours: 'ambre', terminee: 'or', echouee: 'rouge', annulee: 'gris' }[m.statut];
-    return `<article class="mission parchemin carte-p ${m.statut}">
-      <div class="ligne"><h3>${esc(m.titre)}</h3><span class="badge ${couleur}">${STATUTS_MISSION[m.statut]}</span></div>
+  const couleur = s => ({ ouverte: 'vert', en_cours: 'ambre', terminee: 'or', echouee: 'rouge', annulee: 'gris' }[s]);
+
+  // Un avis épinglé : l'essentiel, l'ordre complet s'ouvre dans une fenêtre
+  const avis = (m, i) => {
+    const n = m.inscrits.length;
+    return `<article class="avis parchemin ${i % 2 ? 'penche-d' : 'penche-g'}">
+      <div class="ligne"><span class="badge ${couleur(m.statut)}">${STATUTS_MISSION[m.statut]}</span>
+        <span class="volontaires" title="${esc(m.inscrits.map(x => x.personnage).join(', '))}">${n ? `${n} volontaire${n > 1 ? 's' : ''}` : 'Aucun volontaire'}</span></div>
+      <h3>${esc(m.titre)}</h3>
       ${m.donneur ? `<p class="meta">Ordre de ${esc(m.donneur)}</p>` : ''}
-      ${m.resume ? `<p><em>${esc(m.resume)}</em></p>` : ''}
-      ${m.description ? para(m.description) : ''}
+      ${m.resume ? `<p class="resume">${esc(m.resume)}</p>` : ''}
       ${m.recompense ? `<p class="recompense">🪙 ${esc(m.recompense)}</p>` : ''}
-      ${m.inscrits.length ? `<p style="margin-bottom:0"><strong>Volontaires :</strong></p><ul class="inscrits">${m.inscrits.map(i => `<li>${esc(i.personnage)}${i.message ? ` <span class="meta">« ${esc(i.message)} »</span>` : ''}</li>`).join('')}</ul>` : ''}
-      ${m.lien_discord || rapportDe(m) ? `<p class="liens-mission">${m.lien_discord ? `<a href="${esc(m.lien_discord)}" target="_blank" rel="noopener">💬 Discussion sur le Discord</a>` : ''}
-        ${rapportDe(m) ? `<button class="bouton discret petit" data-rapport="${m.rapport_id}">📖 Lire le rapport</button>` : ''}</p>` : ''}
-      ${ouverte ? (m.inscrit
-        ? `<button class="bouton discret petit" data-desinscrire="${m.id}">Me retirer</button>`
-        : `<details><summary class="bouton petit" style="list-style:none">Me porter volontaire</summary>
-            <form class="form-inscription" data-mission="${m.id}" style="margin-top:.8em">
-              <label class="champ"><span>Un mot pour le groupe (facultatif)</span><input name="message" maxlength="500" placeholder="Ex. : dispo samedi soir"></label>
-              <button class="bouton petit" type="submit">Confirmer</button>
-            </form></details>`) : ''}
+      ${n ? `<p class="noms">${m.inscrits.map(x => esc(x.personnage)).join(', ')}</p>` : ''}
+      <div class="avis-pied">
+        <button class="bouton discret petit" data-ordre="${m.id}">Lire l'ordre</button>
+        ${m.inscrit
+          ? `<button class="bouton discret petit" data-desinscrire="${m.id}">Me retirer</button>`
+          : `<details class="volontaire"><summary class="bouton petit">Me porter volontaire</summary>
+              <form class="form-inscription" data-mission="${m.id}">
+                <label class="champ"><span>Un mot pour le groupe (facultatif)</span><input name="message" maxlength="500" placeholder="Ex. : dispo samedi soir"></label>
+                <button class="bouton petit" type="submit">Confirmer</button>
+              </form></details>`}
+      </div>
     </article>`;
   };
+
+  const passee = m => `<li class="passee">
+      <span class="badge ${couleur(m.statut)}">${STATUTS_MISSION[m.statut]}</span>
+      <span class="titre">${esc(m.titre)}</span>
+      <span class="actions">
+        <button class="bouton discret petit" data-ordre="${m.id}">Ordre</button>
+        ${rapportDe(m) ? `<button class="bouton discret petit" data-rapport="${m.rapport_id}">📖 Rapport</button>` : ''}
+      </span></li>`;
+
   return `
   <h1 class="titre-page">Ordres de mission</h1>
-  <p class="chapeau">Les tâches confiées par le chef du camp. Inscrivez-vous pour signaler aux autres que vous êtes partant.</p>
-  <div class="grille">${actives.map(carte).join('') || '<p class="vide">Aucun ordre en cours.</p>'}</div>
-  ${closes.length ? `<h2 class="titre-section">Missions passées</h2><div class="grille">${closes.map(carte).join('')}</div>` : ''}`;
+  <p class="chapeau">Les avis affichés par le chef du camp. Lisez l'ordre, puis portez-vous volontaire pour signaler aux autres que vous êtes partant.</p>
+  <div class="tableau-avis">${actives.map(avis).join('') || '<p class="vide">Aucun ordre affiché pour le moment.</p>'}</div>
+  ${closes.length ? `<h2 class="titre-section">Missions passées</h2><ul class="missions-passees parchemin">${closes.map(passee).join('')}</ul>` : ''}`;
+}
+
+// L'ordre complet, comme une lettre scellée. La description est écrite au format
+// Discord : « > » pour la citation, « -# » pour la signature, et des lignes
+// 📜 / 💰 / 🏕️ qu'on range dans des cases pour ne pas répéter le reste.
+function ordreMission(m) {
+  const citation = [], texte = [];
+  let signature = '', pourCamp = '', recompense = '';
+  for (const brut of (m.description || '').split('\n')) {
+    let l = brut.trim();
+    const cite = l.startsWith('>');
+    if (cite) l = l.replace(/^>\s?/, '');
+    if (l.startsWith('-#')) { signature = l.replace(/^-#\s*/, ''); continue; }
+    if (l.startsWith('📜')) continue;
+    if (l.startsWith('💰')) { recompense = l.replace(/^💰\s*(Récompense\s*:\s*)?/i, ''); continue; }
+    if (l.startsWith('🏕️') || l.startsWith('🏕')) { pourCamp = l.replace(/^🏕️?\s*(Pour le camp\s*:\s*)?/i, ''); continue; }
+    (cite ? citation : texte).push(l);
+  }
+  // Ancien format sans « > » : une citation entre guillemets suivie du nom du donneur
+  if (!citation.length && texte.length && texte[0].startsWith('«')) {
+    citation.push(texte.shift());
+    if (!signature && texte.length && m.donneur && texte[0] === m.donneur) signature = texte.shift();
+  }
+  const bloc = t => t.join('\n').trim();
+  const rapport = rapportDe(m);
+  return `<div class="ordre">
+    <div class="sceau" aria-hidden="true">☀</div>
+    <p class="meta" style="margin:0">Ordre de mission · <span class="badge ${({ ouverte: 'vert', en_cours: 'ambre', terminee: 'or', echouee: 'rouge', annulee: 'gris' })[m.statut]}">${STATUTS_MISSION[m.statut]}</span></p>
+    <h2>${esc(m.titre)}</h2>
+    ${bloc(citation) ? `<blockquote class="lettre">${para(bloc(citation))}</blockquote>` : ''}
+    ${signature || m.donneur ? `<p class="signature">${esc(signature || m.donneur)}</p>` : ''}
+    ${bloc(texte) ? para(bloc(texte)) : ''}
+    <div class="cases">
+      ${m.resume ? `<div class="case"><span>Ordre</span>${esc(m.resume)}</div>` : ''}
+      ${m.recompense || recompense ? `<div class="case"><span>Récompense</span>${esc(m.recompense || recompense)}</div>` : ''}
+      ${pourCamp ? `<div class="case"><span>Pour le camp</span>${esc(pourCamp)}</div>` : ''}
+    </div>
+    ${m.inscrits.length ? `<p><strong>Volontaires :</strong></p><ul class="inscrits">${m.inscrits.map(i => `<li>${esc(i.personnage)}${i.message ? ` <span class="meta">« ${esc(i.message)} »</span>` : ''}</li>`).join('')}</ul>` : ''}
+    ${m.lien_discord || rapport ? `<p class="liens-mission">${m.lien_discord ? `<a href="${esc(m.lien_discord)}" target="_blank" rel="noopener">💬 Discussion sur le Discord</a>` : ''}
+      ${rapport ? `<button class="bouton discret petit" data-rapport-fenetre="${m.rapport_id}">📖 Lire le rapport</button>` : ''}</p>` : ''}
+  </div>`;
 }
 
 function rapportDe(m) { return m.rapport_id ? E.journal.find(j => j.id === m.rapport_id) : null; }
@@ -768,7 +880,16 @@ function formulaireRepere(r, x, y) {
 // ---------------------------------------------------------------- Interactions
 function ouvrirFenetre(html) {
   $('#fenetre-corps').innerHTML = html;
-  $('#fenetre').showModal();
+  if (!$('#fenetre').open) $('#fenetre').showModal();
+  $('#fenetre').scrollTop = 0;
+}
+
+function ouvrirRapport(id) {
+  const j = E.journal.find(x => x.id === id);
+  if (!j) return;
+  ouvrirFenetre(`<p class="meta" style="margin:0">${j.jour ? `Jour ${esc(j.jour)} · ` : ''}${TYPES_JOURNAL[j.type]}${j.auteur ? ` · ${esc(j.auteur)}` : ''}</p>
+    <h2>${esc(j.titre)}</h2>${para(j.contenu)}
+    ${j.lien_discord ? `<p><a href="${esc(j.lien_discord)}" target="_blank" rel="noopener">Lire sur le Discord</a></p>` : ''}`);
 }
 
 function brancher(page) {
@@ -793,12 +914,15 @@ function brancher(page) {
     ev.preventDefault();
     agir('portail_inscrire', { p_mission: f.dataset.mission, p_message: f.message.value }, f.querySelector('button'));
   }));
-  contenu.querySelectorAll('[data-rapport]').forEach(b => b.addEventListener('click', () => {
-    const j = E.journal.find(x => x.id === b.dataset.rapport);
-    ouvrirFenetre(`<p class="meta" style="margin:0">${j.jour ? `Jour ${esc(j.jour)} · ` : ''}${TYPES_JOURNAL[j.type]}${j.auteur ? ` · ${esc(j.auteur)}` : ''}</p>
-      <h2>${esc(j.titre)}</h2>${para(j.contenu)}
-      ${j.lien_discord ? `<p><a href="${esc(j.lien_discord)}" target="_blank" rel="noopener">Lire sur le Discord</a></p>` : ''}`);
+  contenu.querySelectorAll('[data-ordre]').forEach(b => b.addEventListener('click', () => {
+    const m = E.missions.find(x => x.id === b.dataset.ordre);
+    if (!m) return;
+    ficheCourante = null;
+    ouvrirFenetre(ordreMission(m));
+    const r = $('#fenetre-corps [data-rapport-fenetre]');
+    if (r) r.addEventListener('click', () => ouvrirRapport(r.dataset.rapportFenetre));
   }));
+  contenu.querySelectorAll('[data-rapport]').forEach(b => b.addEventListener('click', () => ouvrirRapport(b.dataset.rapport)));
   contenu.querySelectorAll('[data-replier]').forEach(b => b.addEventListener('click', () => {
     const d = b.closest('details'); d.open = false;
     const art = d.closest('.entree-journal');
